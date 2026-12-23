@@ -1,0 +1,715 @@
+/* ==========================================================================
+   METAR Decoder — Stage 1 Stylesheet
+   Aviation-inspired deep slate & sky-blue palette.
+   Pure CSS — no frameworks or external libraries.
+   ========================================================================== */
+
+:root {
+  /* Brand & surface palette */
+  --slate-950: #0b1220;
+  --slate-900: #0f172a;
+  --slate-800: #1e293b;
+  --slate-700: #334155;
+  --slate-600: #475569;
+  --slate-500: #64748b;
+  --slate-300: #cbd5e1;
+  --slate-200: #e2e8f0;
+  --slate-100: #f1f5f9;
+  --slate-50: #f8fafc;
+  --white: #ffffff;
+
+  /* Sky-blue aviation accents */
+  --sky-600: #0284c7;
+  --sky-500: #0ea5e9;
+  --sky-400: #38bdf8;
+  --sky-100: #e0f2fe;
+  --sky-50: #f0f9ff;
+
+  /* Flying-condition badge palettes */
+  --green-bg: #dcfce7;
+  --green-border: #22c55e;
+  --green-text: #14532d;
+  --green-dot: #16a34a;
+
+  --yellow-bg: #fef9c3;
+  --yellow-border: #eab308;
+  --yellow-text: #713f12;
+  --yellow-dot: #ca8a04;
+
+  --red-bg: #fee2e2;
+  --red-border: #ef4444;
+  --red-text: #7f1d1d;
+  --red-dot: #dc2626;
+
+  /* Typography & layout */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --container-max: 960px;
+}
+
+/* Base reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  color: var(--slate-800);
+  background: linear-gradient(180deg, var(--slate-100) 0%, #e9eef5 100%);
+}
+
+/* Accessibility helper */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.site-header {
+  background: linear-gradient(135deg, var(--slate-950) 0%, var(--slate-800) 65%, #16324f 100%);
+  color: var(--white);
+  border-bottom: 3px solid var(--sky-500);
+  box-shadow: 0 6px 20px rgba(11, 18, 32, 0.18);
+}
+
+.header-inner {
+  padding-top: 2rem;
+  padding-bottom: 2rem;
+}
+
+.brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.brand-mark {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: var(--sky-400);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.site-title {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.site-subtitle {
+  margin: 0;
+  max-width: 66ch;
+  font-size: 0.98rem;
+  color: var(--slate-300);
+}
+
+.site-subtitle strong {
+  color: var(--sky-400);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Main & Cards
+   ========================================================================== */
+.main-content {
+  flex: 1;
+  padding-top: 1.75rem;
+  padding-bottom: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.card {
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.4rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.input-card {
+  box-shadow: var(--shadow-md);
+}
+
+.section-heading-row,
+.results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.95rem;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--slate-900);
+  letter-spacing: -0.01em;
+}
+
+.icao-hint,
+.preview-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: var(--sky-50);
+  color: var(--sky-600);
+  border: 1px solid #bae6fd;
+}
+
+.preview-pill {
+  background: var(--slate-100);
+  color: var(--slate-600);
+  border-color: var(--slate-300);
+}
+
+.card-label {
+  margin: 0 0 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--slate-500);
+}
+
+/* ==========================================================================
+   Input Section
+   ========================================================================== */
+.icao-form {
+  display: flex;
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.icao-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--slate-900);
+  background: var(--slate-50);
+  border: 2px solid var(--slate-300);
+  border-radius: var(--radius-md);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.icao-input::placeholder {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-weight: 400;
+  font-size: 1rem;
+  color: var(--slate-500);
+}
+
+.icao-input:focus {
+  outline: none;
+  background: var(--white);
+  border-color: var(--sky-500);
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.18);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.35rem;
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.35);
+}
+
+.btn-primary {
+  background: var(--sky-600);
+  color: var(--white);
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28);
+}
+
+.btn-primary:hover {
+  background: #0369a1;
+}
+
+.btn-secondary {
+  background: var(--slate-800);
+  color: var(--white);
+}
+
+.btn-secondary:hover {
+  background: var(--slate-900);
+}
+
+/* Quick-try chips */
+.quick-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.quick-try-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--slate-600);
+  margin-right: 0.2rem;
+}
+
+.btn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  color: var(--slate-700);
+  background: var(--slate-50);
+  border: 1px solid var(--slate-300);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-chip strong {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--slate-900);
+}
+
+.btn-chip span {
+  color: var(--slate-600);
+}
+
+.btn-chip:hover {
+  background: var(--sky-50);
+  border-color: var(--sky-500);
+}
+
+.btn-chip:hover strong {
+  color: var(--sky-600);
+}
+
+.btn-chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.28);
+}
+
+/* Collapsible raw METAR section */
+.raw-collapse {
+  margin-top: 1.1rem;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--slate-50);
+  overflow: hidden;
+}
+
+.raw-collapse-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 0.75rem 1rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--sky-600);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  user-select: none;
+}
+
+.raw-collapse-summary::-webkit-details-marker {
+  display: none;
+}
+
+.raw-collapse-summary::before {
+  content: "+";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--sky-100);
+  color: var(--sky-600);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.raw-collapse[open] .raw-collapse-summary::before {
+  content: "−";
+}
+
+.raw-collapse-summary:hover {
+  background: var(--sky-50);
+}
+
+.raw-collapse-body {
+  padding: 0.25rem 1rem 1rem;
+  border-top: 1px solid var(--slate-200);
+  background: var(--white);
+}
+
+.field-label {
+  display: block;
+  margin: 0.75rem 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--slate-700);
+}
+
+.raw-textarea {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--slate-900);
+  background: var(--slate-50);
+  border: 1.5px solid var(--slate-300);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+  min-height: 76px;
+}
+
+.raw-textarea:focus {
+  outline: none;
+  background: var(--white);
+  border-color: var(--sky-500);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+}
+
+.raw-actions {
+  margin-top: 0.75rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Status message slot */
+.status-message {
+  margin: 0.9rem 0 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  background: var(--sky-50);
+  color: var(--slate-800);
+  border: 1px solid #bae6fd;
+}
+
+/* ==========================================================================
+   Results Section
+   ========================================================================== */
+.results-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.results-header {
+  margin-bottom: 0;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 1.15rem;
+}
+
+/* Raw METAR monospace display */
+.raw-metar-box {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  font-family: var(--font-mono);
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--sky-100);
+  background: var(--slate-900);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--slate-700);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+}
+
+/* Flying-conditions badge slot */
+.badge-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.condition-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.95rem 1.15rem;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  min-height: 68px;
+}
+
+.badge-dot {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.badge-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.badge-text strong {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.badge-text span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+/* Supported badge color classes: badge-green, badge-yellow, badgered */
+.badge-green {
+  background: var(--green-bg);
+  border-color: var(--green-border);
+  color: var(--green-text);
+}
+
+.badge-green .badge-dot {
+  background: var(--green-dot);
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.2);
+}
+
+.badge-yellow {
+  background: var(--yellow-bg);
+  border-color: var(--yellow-border);
+  color: var(--yellow-text);
+}
+
+.badge-yellow .badge-dot {
+  background: var(--yellow-dot);
+  box-shadow: 0 0 0 4px rgba(202, 138, 4, 0.22);
+}
+
+.badgered {
+  background: var(--red-bg);
+  border-color: var(--red-border);
+  color: var(--red-text);
+}
+
+.badgered .badge-dot {
+  background: var(--red-dot);
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22);
+}
+
+/* Plain-English summary */
+.summary-card {
+  border-left: 4px solid var(--sky-500);
+}
+
+.summary-text {
+  margin: 0;
+  font-size: 1.03rem;
+  line-height: 1.65;
+  color: var(--slate-800);
+}
+
+/* Responsive breakdown table */
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+}
+
+.metar-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+  font-size: 0.93rem;
+  text-align: left;
+}
+
+.metar-table thead {
+  background: var(--slate-900);
+  color: var(--slate-100);
+}
+
+.metar-table th {
+  padding: 0.78rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.metar-table td {
+  padding: 0.78rem 1rem;
+  border-bottom: 1px solid var(--slate-200);
+  vertical-align: top;
+}
+
+.metar-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.metar-table tbody tr:nth-child(even) {
+  background: var(--slate-50);
+}
+
+.metar-table tbody tr:hover {
+  background: var(--sky-50);
+}
+
+.token-code {
+  display: inline-block;
+  padding: 0.18rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--slate-900);
+  background: var(--slate-100);
+  border: 1px solid var(--slate-300);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.cat-tag {
+  display: inline-block;
+  padding: 0.16rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--sky-600);
+  background: var(--sky-50);
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+.site-footer {
+  margin-top: auto;
+  background: var(--slate-900);
+  border-top: 1px solid var(--slate-700);
+  color: var(--slate-300);
+}
+
+.footer-inner {
+  padding-top: 1.15rem;
+  padding-bottom: 1.15rem;
+  text-align: center;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #fde68a;
+  letter-spacing: 0.01em;
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+@media (max-width: 740px) {
+  .overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-inner {
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .brand {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .icao-form {
+    flex-direction: column;
+  }
+
+  .btn,
+  .raw-actions .btn {
+    width: 100%;
+  }
+
+  .card {
+    padding: 1.05rem 1.05rem;
+  }
+
+  .metar-table {
+    min-width: 440px;
+  }
+}

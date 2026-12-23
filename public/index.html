@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>METAR Decoder — Aviation Weather Translator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- =====================================================================
+       Site Header
+       Displays the application title and a brief explanation of METARs.
+       ===================================================================== -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <!-- Minimal inline aviation radar/compass mark (no external libs) -->
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
+            <path d="m14.5 9.5-2 5-3-1 5-4Z" fill="currentColor"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="site-title">METAR Decoder</h1>
+          <p class="site-subtitle">
+            A <strong>METAR</strong> (Meteorological Aerodrome Report) is a standardized, real-time aviation weather observation issued by airports. Enter an ICAO code or paste a raw report to translate it into plain English.
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       Main Content
+       ===================================================================== -->
+  <main class="container main-content">
+    <!-- Input Section: ICAO lookup, quick-try airports, and raw paste -->
+    <section class="card input-card" aria-labelledby="lookup-heading">
+      <div class="section-heading-row">
+        <h2 id="lookup-heading" class="section-title">Lookup Airport Weather</h2>
+        <span class="icao-hint">4-letter ICAO code</span>
+      </div>
+
+      <form id="icao-form" class="icao-form" autocomplete="off">
+        <label for="icao-input" class="visually-hidden">4-letter ICAO Airport Code</label>
+        <input
+          type="text"
+          id="icao-input"
+          name="icao"
+          class="icao-input"
+          placeholder="e.g. VAPO"
+          maxlength="4"
+          spellcheck="false"
+          autocapitalize="characters"
+          aria-describedby="quick-try-label"
+        >
+        <button type="submit" id="decode-btn" class="btn btn-primary">
+          Decode METAR
+        </button>
+      </form>
+
+      <!-- Quick-try sample airport buttons -->
+      <div class="quick-try" role="group" aria-labelledby="quick-try-label">
+        <span id="quick-try-label" class="quick-try-label">Quick try:</span>
+        <button type="button" class="btn-chip" data-icao="VAPO">
+          <strong>VAPO</strong> <span>Pune</span>
+        </button>
+        <button type="button" class="btn-chip" data-icao="VIDP">
+          <strong>VIDP</strong> <span>Delhi</span>
+        </button>
+        <button type="button" class="btn-chip" data-icao="VABB">
+          <strong>VABB</strong> <span>Mumbai</span>
+        </button>
+        <button type="button" class="btn-chip" data-icao="EGLL">
+          <strong>EGLL</strong> <span>London</span>
+        </button>
+        <button type="button" class="btn-chip" data-icao="KJFK">
+          <strong>KJFK</strong> <span>New York</span>
+        </button>
+      </div>
+
+      <!-- Collapsible raw METAR string input (native HTML <details>, no JS needed) -->
+      <details class="raw-collapse">
+        <summary class="raw-collapse-summary">Or paste a raw METAR string</summary>
+        <div class="raw-collapse-body">
+          <label for="raw-metar-input" class="field-label">Raw METAR Text</label>
+          <textarea
+            id="raw-metar-input"
+            class="raw-textarea"
+            rows="3"
+            placeholder="e.g. VAPO 231730Z 27006KT 6000 FEW025 SCT100 24/19 Q1014 NOSIG"
+            spellcheck="false"
+          ></textarea>
+          <div class="raw-actions">
+            <button type="button" id="decode-raw-btn" class="btn btn-secondary">
+              Decode Raw Text
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <!-- Accessible status / error message slot for future JS wiring -->
+      <p id="status-message" class="status-message" role="status" aria-live="polite" hidden></p>
+    </section>
+
+    <!-- Results Section: Raw string, condition badge, summary, and breakdown table -->
+    <section id="results" class="results-section" aria-labelledby="results-heading">
+      <div class="results-header">
+        <h2 id="results-heading" class="section-title">Decoded Report</h2>
+        <span class="preview-pill">Placeholder preview</span>
+      </div>
+
+      <!-- Top overview grid: Raw METAR string + Flying-conditions badge -->
+      <div class="overview-grid">
+        <article class="card raw-output-card" aria-labelledby="raw-heading">
+          <h3 id="raw-heading" class="card-label">Raw METAR String</h3>
+          <pre id="raw-metar-output" class="raw-metar-box" aria-label="Raw METAR text">VAPO 231730Z 27006KT 6000 FEW025 SCT100 24/19 Q1014 NOSIG</pre>
+        </article>
+
+        <!--
+          Flying-conditions badge slot.
+          Supported color state classes in style.css:
+            - badge-green  (VFR — good visual conditions)
+            - badge-yellow (MVFR — marginal visual conditions)
+            - badgered     (IFR/LIFR — poor/low visibility conditions)
+        -->
+        <article class="card badge-card" aria-labelledby="conditions-heading">
+          <h3 id="conditions-heading" class="card-label">Flying Conditions</h3>
+          <div id="condition-badge" class="condition-badge badge-green" role="status">
+            <span class="badge-dot" aria-hidden="true"></span>
+            <span class="badge-text">
+              <strong id="condition-category">VFR</strong>
+              <span id="condition-detail">Visual Flight Rules</span>
+            </span>
+          </div>
+        </article>
+      </div>
+
+      <!-- Plain-English Summary Card -->
+      <article class="card summary-card" aria-labelledby="summary-heading">
+        <h3 id="summary-heading" class="card-label">Plain-English Summary</h3>
+        <p id="summary-text" class="summary-text">
+          Placeholder summary will appear here once decoded. Winds are calm to light from the west, visibility is good, clouds are few to scattered, and the temperature is comfortable with steady pressure.
+        </p>
+      </article>
+
+      <!-- Responsive Token Breakdown Table -->
+      <article class="card table-card" aria-labelledby="breakdown-heading">
+        <h3 id="breakdown-heading" class="card-label">Element-by-Element Breakdown</h3>
+        <div class="table-wrapper">
+          <table class="metar-table">
+            <thead>
+              <tr>
+                <th scope="col">Code</th>
+                <th scope="col">Category</th>
+                <th scope="col">Meaning</th>
+              </tr>
+            </thead>
+            <tbody id="decoded-table-body">
+              <tr>
+                <td><code class="token-code">VAPO</code></td>
+                <td><span class="cat-tag">Station</span></td>
+                <td>Pune Airport, India (ICAO identifier)</td>
+              </tr>
+              <tr>
+                <td><code class="token-code">231730Z</code></td>
+                <td><span class="cat-tag">Observation Time</span></td>
+                <td>Day 23 of the month at 17:30 UTC (Zulu time)</td>
+              </tr>
+              <tr>
+                <td><code class="token-code">27006KT</code></td>
+                <td><span class="cat-tag">Wind</span></td>
+                <td>From 270° (west) at 6 knots</td>
+              </tr>
+              <tr>
+                <td><code class="token-code">6000</code></td>
+                <td><span class="cat-tag">Visibility</span></td>
+                <td>6,000 meters (approx. 3.7 statute miles)</td>
+              </tr>
+              <tr>
+                <td><code class="token-code">FEW025</code></td>
+                <td><span class="cat-tag">Clouds</span></td>
+                <td>Few clouds at 2,500 ft above ground level</td>
+              </tr>
+              <tr>
+                <td><code class="token-code">24/19</code></td>
+                <td><span class="cat-tag">Temp / Dew Point</span></td>
+                <td>Temperature 24°C, dew point 19°C</td>
+              </tr>
+              <tr>
+                <td><code class="token-code">Q1014</code></td>
+                <td><span class="cat-tag">Altimeter / Pressure</span></td>
+                <td>1014 hPa sea-level pressure (QNH)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       Site Footer — Safety Disclaimer
+       ===================================================================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="disclaimer">
+        Educational learning tool only — NOT for real flight planning or aviation safety.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Stage 2 JavaScript hooks (left inactive/empty for Stage 1) -->
+  <!-- <script src="decoder.js" defer></script> -->
+  <!-- <script src="app.js" defer></script> -->
+</body>
+</html>
