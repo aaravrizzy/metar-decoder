@@ -1,7 +1,8 @@
 /**
  * ============================================================================
- * METAR Decoder UI Controller — public/app.js (Stage 3)
- * Connects DOM events to window.MetarDecoder and safely renders results.
+ * METAR Decoder UI Controller — public/app.js (Stage 4)
+ * Connects DOM events to /api/metar (live) and window.MetarDecoder,
+ * with graceful fallback to offline sample data.
  * ============================================================================
  */
 (function () {
@@ -24,6 +25,7 @@
   // DOM element references
   const icaoForm = document.getElementById('icao-form');
   const icaoInput = document.getElementById('icao-input');
+  const decodeBtn = document.getElementById('decode-btn');
   const rawInput = document.getElementById('raw-metar-input');
   const decodeRawBtn = document.getElementById('decode-raw-btn');
   const sampleButtons = document.querySelectorAll('.btn-chip[data-icao]');
@@ -53,6 +55,14 @@
     statusMessage.textContent = '';
     statusMessage.hidden = true;
     statusMessage.classList.remove('is-error');
+  }
+
+  /**
+   * Toggles the loading state on the main Decode METAR button.
+   */
+  function setLoading(isLoading) {
+    decodeBtn.disabled = isLoading;
+    decodeBtn.textContent = isLoading ? 'Fetching...' : 'Decode METAR';
   }
 
   /**
@@ -93,7 +103,7 @@
     const result = window.MetarDecoder.decode(rawMetar);
 
     if (previewPill) {
-      previewPill.textContent = sourceLabel || 'Decoded';
+      previewPill.textContent = sourceLabel || 'Sample data';
     }
 
     // Raw METAR display
@@ -112,9 +122,28 @@
   }
 
   /**
-   * Validates the ICAO input and checks SAMPLE_METARS (Stage 4 adds live API).
+   * Fallback helper when the live API is unavailable or opened via file://.
    */
-  function handleIcaoLookup(event) {
+  function handleLiveFailure(code, reasonMessage) {
+    if (Object.prototype.hasOwnProperty.call(SAMPLE_METARS, code)) {
+      decodeAndRender(SAMPLE_METARS[code], 'Sample data');
+      showStatus(
+        `${reasonMessage} Showing offline sample data for ${code} instead. You can also paste any raw METAR below.`,
+        false
+      );
+      return;
+    }
+
+    showStatus(
+      `${reasonMessage} Try one of the quick-try sample buttons (VAPO, VIDP, VABB, EGLL, KJFK) or paste a raw METAR string below.`,
+      true
+    );
+  }
+
+  /**
+   * Validates ICAO input and fetches a live METAR from /api/metar?icao=XXXX.
+   */
+  async function handleIcaoLookup(event) {
     event.preventDefault();
     clearStatus();
 
@@ -130,15 +159,49 @@
       return;
     }
 
-    if (Object.prototype.hasOwnProperty.call(SAMPLE_METARS, code)) {
-      decodeAndRender(SAMPLE_METARS[code], `Sample: ${code}`);
+    // Plain HTML file opened directly from disk (no Node server running)
+    if (window.location.protocol === 'file:') {
+      handleLiveFailure(
+        code,
+        'Live fetching requires running the Node server (npm start).'
+      );
       return;
     }
 
-    showStatus(
-      `No offline sample found for "${code}". Try VAPO, VIDP, VABB, EGLL, or KJFK — or paste a raw METAR below. Live API lookup comes in Stage 4.`,
-      false
-    );
+    setLoading(true);
+    showStatus(`Fetching live METAR for ${code} from aviationweather.gov...`, false);
+
+    try {
+      const response = await fetch(`/api/metar?icao=${encodeURIComponent(code)}`);
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (_) {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const errMsg =
+          (payload && payload.error) ||
+          `Could not fetch live METAR (HTTP ${response.status}).`;
+        handleLiveFailure(code, errMsg);
+        return;
+      }
+
+      clearStatus();
+      const sourceText =
+        payload && payload.source
+          ? `Live: ${payload.source}`
+          : 'Live: aviationweather.gov';
+      decodeAndRender(payload.raw, sourceText);
+    } catch (_) {
+      handleLiveFailure(
+        code,
+        'Could not connect to the local backend server (/api/metar).'
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   /**
@@ -150,7 +213,7 @@
 
     clearStatus();
     icaoInput.value = code;
-    decodeAndRender(SAMPLE_METARS[code], `Sample: ${code}`);
+    decodeAndRender(SAMPLE_METARS[code], 'Sample data');
   }
 
   /**
@@ -182,5 +245,5 @@
   }
 
   // Initial decode so the page opens with real decoded data instead of static HTML
-  decodeAndRender(SAMPLE_METARS.VAPO, 'Sample: VAPO');
+  decodeAndRender(SAMPLE_METARS.VAPO, 'Sample data');
 })();
