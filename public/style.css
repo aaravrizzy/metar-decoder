@@ -457,6 +457,12 @@ body {
   border: 1px solid #bae6fd;
 }
 
+.status-message.is-error {
+  background: var(--red-bg);
+  color: var(--red-text);
+  border-color: var(--red-border);
+}
+
 /* ==========================================================================
    Results Section
    ========================================================================== */

@@ -109,7 +109,7 @@
     <section id="results" class="results-section" aria-labelledby="results-heading">
       <div class="results-header">
         <h2 id="results-heading" class="section-title">Decoded Report</h2>
-        <span class="preview-pill">Placeholder preview</span>
+        <span id="preview-pill" class="preview-pill">Placeholder preview</span>
       </div>
 
       <!-- Top overview grid: Raw METAR string + Flying-conditions badge -->
@@ -212,8 +212,8 @@
     </div>
   </footer>
 
-  <!-- Stage 2 JavaScript hooks (left inactive/empty for Stage 1) -->
-  <!-- <script src="decoder.js" defer></script> -->
-  <!-- <script src="app.js" defer></script> -->
+  <!-- Stage 2 & 3 JavaScript: decoder.js must load before app.js -->
+  <script src="decoder.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
