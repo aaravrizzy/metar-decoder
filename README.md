@@ -62,7 +62,7 @@ If you open `public/index.html` directly from disk (`file://`) without starting 
 - **Sample presets:** Quick-try buttons for `VAPO` (Pune), `VIDP` (Delhi), `VABB` (Mumbai), `EGLL` (London), and `KJFK` (New York) covering Green, Yellow, and Red conditions.
 - **Recent searches:** Stores your last 5 valid ICAO codes in `localStorage`.
 - **Report age warning:** Shows how many minutes ago the report was observed from its UTC day/time and warns if it's more than 60 minutes old.
-- **Token-by-token breakdown:** Station, observation time (UTC and IST), wind (knots/km/h, gusts, `VRB`, `00000KT`, shifting ranges like `180V240`), visibility (metres, `9999`, `CAVOK`, US statute miles including fractions like `1 1/2SM`), RVR (`R28/1200FT`), weather phenomena, clouds and vertical visibility (`VV`), temperature/dew point (including `M` for minus), pressure (`Q` hPa / `A` inHg), and remarks after `RMK`.
+- **Token-by-token breakdown:** Station, observation time (UTC and IST), wind (knots/km/h, gusts, `VRB`, `00000KT`, shifting ranges like `180V240`), visibility (metres, `9999`, `CAVOK`, US statute miles including fractions like `1 1/2SM`), RVR (`R28/1200FT`), weather phenomena, clouds and vertical visibility (`VV`, plus missing `///` markers like `BKN025///`, `///025`, `VV///`), temperature/dew point (including `M` for minus), pressure (`Q` hPa / `A` inHg), forecast groups (`TEMPO`, `BECMG`), and remarks after `RMK`.
 - **Summary & copy:** Generates a short plain-English sentence with a copy button.
 
 ---
@@ -92,17 +92,26 @@ Badge: **YELLOW — Marginal VFR** (visibility is 6 km, between 5 and 8 km).
 
 Simplified rules used for learning:
 
-- **Green (VFR — Good):** Visibility `> 8 km` (or `9999`, `CAVOK`, `> 5 SM`) and no `BKN`, `OVC`, or `VV` ceiling at or below `3,000 ft`.
-- **Yellow (Marginal VFR):** Visibility `5–8 km` inclusive (or `3–5 SM`), or lowest ceiling between `1,000` and `3,000 ft`.
-- **Red (IFR / Low):** Visibility `< 5 km`, or lowest ceiling `< 1,000 ft`.
+- **Red (IFR / Low):** Visibility `< 5 km`, lowest ceiling `< 1,000 ft`, or thunderstorm (`TS`, `+TSRA`, etc.) at the airport.
+- **Yellow (Marginal VFR):** Visibility `5–8 km` inclusive (or `3–5 SM` inclusive, including exact `5SM`), lowest ceiling between `1,000` and `3,000 ft`, or nearby thunderstorm (`VCTS`).
+- **Grey (Check report):** When not already Red or Yellow, shown if visibility or cloud info is missing (outside `CAVOK`), cloud/VV data contains `///`, or an unrecognized token appears before remarks/forecast groups.
+- **Green (VFR — Good):** Visibility `> 8 km` (or `9999`, `CAVOK`, `> 5 SM`) and no `BKN`, `OVC`, or `VV` ceiling at or below `3,000 ft`, with no missing or unrecognized data.
 
-> **Known badge safety gap:** The rules above do not currently force **Red** when a thunderstorm (`TS`) is reported, and unrecognized tokens are grouped under `Extra / Remarks` rather than blocking a Green badge. Treat Green as a simplified learning indicator only.
+Forecast tokens after `TEMPO` or `BECMG` are labelled **`Forecast`** and do not overwrite current conditions.
 
 ---
 
-## Sample test reports
+## Tests
 
-You can paste any of these into the raw METAR box (or click the matching quick-try button) to check the decoder output:
+Unit tests use Node's built-in test runner (`node:test`):
+
+```bash
+npm test
+```
+
+Tests live in `test/decoder.test.js` and cover thunderstorms (`TS`, `+TSRA`, `VCTS`), missing cloud/VV markers (`BKN025///`, `///025`, `VV///`), `TEMPO`/`BECMG` forecast isolation, exact `5SM` visibility, and the grey `Check report` fallback.
+
+You can also paste any of these sample reports directly into the app:
 
 | Airport / Case | Raw METAR | Expected Badge | Why |
 | --- | --- | --- | --- |
@@ -152,9 +161,13 @@ METAR/
 │   ├── style.css    # Layout and theme (no frameworks)
 │   ├── decoder.js   # METAR tokenizer and parser (window.MetarDecoder)
 │   └── app.js       # DOM wiring, API calls, samples, localStorage
+├── test/
+│   └── decoder.test.js
 ├── server.js        # Express static server + /api/metar proxy
 ├── package.json     # Scripts and Express dependency
 ├── .gitignore
+├── LICENSE          # MIT License
+├── CONTRIBUTING.md
 ├── METAR_Decoder_User_Manual.pdf
 └── README.md
 ```
@@ -163,11 +176,12 @@ There's also a short illustrated walkthrough in [METAR_Decoder_User_Manual.pdf](
 
 ---
 
-## Notes, limitations & roadmap
+## Notes & limitations
 
-- **Badge safety (fix first):** Force **Red** whenever thunderstorm (`TS`) is present, and label unrecognized current-weather codes as `Not decoded yet` with a grey `Check report` badge instead of letting them silently pass as Green.
-- **Automated tests:** Add a small test script covering the sample reports above (especially edge cases like `M02`, `A3012`, `VV002`, and month rollover for report age).
-- **Open-source files:** `LICENSE` (MIT) and `CONTRIBUTING.md` have not been added yet — add them before opening the repo up to contributors.
-- **Live demo:** Deploy the Express app (e.g. on Render) so visitors can test live lookups without running it locally.
+- **Live demo:** No public demo is deployed yet — host the Express app on Render (or similar Node 18+ host) so visitors can try live lookups without installing anything.
 - **Airport lookup map:** Only 8 common airports have built-in names (`VAPO`, `VIDP`, `VABB`, `VOBL`, `VOMM`, `EGLL`, `KJFK`, `KLAX`); all other valid codes still decode and display as `Airport ICAO code`.
 - **Upstream availability:** Live requests depend on `aviationweather.gov` being reachable and having a current report for that station (for example, joint-use airfields like `VAPO` sometimes publish intermittently).
+
+## License
+
+Licensed under the [MIT License](LICENSE). Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
