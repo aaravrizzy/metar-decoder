@@ -4,7 +4,8 @@
   "description": "Educational METAR weather report decoder web app with a lightweight Express proxy for aviationweather.gov.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=18.0.0"

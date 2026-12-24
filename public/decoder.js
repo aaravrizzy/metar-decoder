@@ -511,6 +511,7 @@
       const prefix = modifier === 'P' ? 'More than ' : modifier === 'M' ? 'Less than ' : '';
       // If P6SM, treat as > 9.6 km; if M1/4SM, slightly below value for conservative badge check
       state.visibilityKm = modifier === 'P' ? km + 0.1 : modifier === 'M' ? Math.max(0, km - 0.1) : km;
+      state.visibilitySm = modifier === 'P' ? miles + 0.1 : modifier === 'M' ? Math.max(0, miles - 0.1) : miles;
 
       return {
         token,
@@ -538,6 +539,11 @@
       const intensity = tsOnly[1] === '-' ? 'Light ' : tsOnly[1] === '+' ? 'Heavy ' : tsOnly[1] === 'VC' ? 'Nearby ' : '';
       const text = `${intensity}thunderstorm`.trim();
       state.weather.push(text.toLowerCase());
+      if (tsOnly[1] === 'VC') {
+        state.hasNearbyThunderstorm = true;
+      } else {
+        state.hasThunderstorm = true;
+      }
       return { token, category: 'Weather', meaning: text };
     }
 
@@ -548,6 +554,14 @@
     const intensityRaw = match[1];
     const descriptorRaw = match[2];
     const codesStr = match[3];
+
+    if (descriptorRaw === 'TS') {
+      if (intensityRaw === 'VC') {
+        state.hasNearbyThunderstorm = true;
+      } else {
+        state.hasThunderstorm = true;
+      }
+    }
 
     const parts = [];
     if (intensityRaw === '-') parts.push('Light');
@@ -576,13 +590,13 @@
   }
 
   /**
-   * Decodes cloud layers and clear-sky indicators:
-   *   FEW030, SCT025CB, BKN012TCU, OVC008, NSC, SKC, CLR, NCD
+   * Decodes cloud layers, missing cloud data (///), vertical visibility, and clear-sky indicators:
+   *   FEW030, SCT025CB, BKN012TCU, OVC008, BKN025///, ///025, //////, VV002, VV///, NSC, SKC, CLR, NCD
    *
-   * Regex: /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/
-   *   (FEW|SCT|BKN|OVC) -> group 1: cloud coverage amount
-   *   (\d{3})           -> group 2: height in hundreds of feet (030 -> 3,000 ft)
-   *   (CB|TCU)?         -> group 3 (optional): cumulonimbus or towering cumulus
+   * Regex: /^(FEW|SCT|BKN|OVC|\/\/\/)(\d{3}|\/\/\/)(CB|TCU|\/\/\/)?$/
+   *   (FEW|SCT|BKN|OVC|\/\/\/) -> group 1: cloud coverage amount (or /// if unavailable)
+   *   (\d{3}|\/\/\/)           -> group 2: height in hundreds of feet (or /// if unavailable)
+   *   (CB|TCU|\/\/\/)?         -> group 3 (optional): CB/TCU cloud type (or /// if unavailable)
    */
   function decodeClouds(token, state) {
     if (CLEAR_SKY_CODES[token]) {
@@ -590,9 +604,18 @@
       return { token, category: 'Clouds', meaning: CLEAR_SKY_CODES[token] };
     }
 
-    // Vertical visibility (e.g. VV002 -> obscured sky with vertical visibility 200 ft)
-    const vvMatch = token.match(/^VV(\d{3})$/);
+    // Vertical visibility (e.g. VV002 -> obscured sky at 200 ft, VV/// -> unavailable)
+    const vvMatch = token.match(/^VV(\d{3}|\/\/\/)$/);
     if (vvMatch) {
+      if (vvMatch[1] === '///') {
+        state.clouds.push({ cover: 'VV', heightFt: null, type: null });
+        state.hasMissingData = true;
+        return {
+          token,
+          category: 'Clouds',
+          meaning: 'Vertical visibility not reported (missing data)',
+        };
+      }
       const heightFt = parseInt(vvMatch[1], 10) * 100;
       state.clouds.push({ cover: 'VV', heightFt, type: null });
       return {
@@ -602,17 +625,31 @@
       };
     }
 
-    const match = token.match(/^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/);
+    const match = token.match(/^(FEW|SCT|BKN|OVC|\/\/\/)(\d{3}|\/\/\/)(CB|TCU|\/\/\/)?$/);
     if (!match) return null;
 
     const cover = match[1];
-    const heightFt = parseInt(match[2], 10) * 100;
+    const heightRaw = match[2];
     const type = match[3] || null;
+    const heightFt = heightRaw === '///' ? null : parseInt(heightRaw, 10) * 100;
+
+    if (cover === '///' || heightRaw === '///' || type === '///') {
+      state.hasMissingData = true;
+    }
 
     state.clouds.push({ cover, heightFt, type });
 
-    let meaning = `${CLOUD_COVER[cover]} at ${heightFt.toLocaleString('en-US')} feet above the airport`;
-    if (type && CLOUD_TYPES[type]) {
+    const coverText = cover === '///' ? 'Cloud amount not reported' : CLOUD_COVER[cover];
+    let meaning;
+    if (heightFt === null) {
+      meaning = `${coverText} (height not reported)`;
+    } else {
+      meaning = `${coverText} at ${heightFt.toLocaleString('en-US')} feet above the airport`;
+    }
+
+    if (type === '///') {
+      meaning += ' — cloud type not reported';
+    } else if (type && CLOUD_TYPES[type]) {
       meaning += ` — ${CLOUD_TYPES[type]}`;
     }
 
@@ -681,9 +718,11 @@
 
   /**
    * Calculates flying condition category using simplified US rules:
-   * - GREEN:  visibility > 8 km AND no BKN/OVC layer at or below 3,000 ft.
-   * - YELLOW: visibility 5–8 km inclusive, OR lowest BKN/OVC 1,000–3,000 ft inclusive.
-   * - RED:    visibility < 5 km OR lowest BKN/OVC < 1,000 ft.
+   * - RED:    visibility < 5 km, lowest BKN/OVC/VV < 1,000 ft, or thunderstorm (TS).
+   * - YELLOW: visibility 5–8 km (or 3–5 SM inclusive, so 5SM is YELLOW),
+   *           lowest BKN/OVC/VV 1,000–3,000 ft, or nearby thunderstorm (VCTS).
+   * - CHECK (grey): missing visibility/clouds, /// missing data, or unrecognized token.
+   * - GREEN:  visibility > 8 km (or CAVOK) AND no BKN/OVC/VV ceiling <= 3,000 ft.
    */
   function calculateConditions(state) {
     // Find lowest ceiling (BKN, OVC, or VV)
@@ -702,9 +741,11 @@
     // Check RED first (worst-case wins)
     const redVis = vis !== null && vis < 5;
     const redCeil = lowestCeilingFt !== null && lowestCeilingFt < 1000;
-    if (redVis || redCeil) {
+    const redTs = Boolean(state.hasThunderstorm);
+    if (redVis || redCeil || redTs) {
       if (redVis) reasons.push(`visibility is low (${formatKm(vis)} km, below 5 km)`);
       if (redCeil) reasons.push(`low cloud ceiling at ${lowestCeilingFt.toLocaleString('en-US')} ft (below 1,000 ft)`);
+      if (redTs) reasons.push('thunderstorm reported at the airport');
       return {
         level: 'RED',
         label: 'IFR / Low',
@@ -713,12 +754,19 @@
       };
     }
 
-    // Check YELLOW next
-    const yellowVis = vis !== null && vis >= 5 && vis <= 8;
+    // Check YELLOW next (5SM is ~8.05 km, so check SM range explicitly to include exact 5SM)
+    const yellowSm = state.visibilitySm !== null && state.visibilitySm !== undefined && state.visibilitySm >= 3 && state.visibilitySm <= 5;
+    const yellowVis = vis !== null && ((vis >= 5 && vis <= 8) || yellowSm);
     const yellowCeil = lowestCeilingFt !== null && lowestCeilingFt >= 1000 && lowestCeilingFt <= 3000;
-    if (yellowVis || yellowCeil) {
-      if (yellowVis) reasons.push(`visibility is ${formatKm(vis)} km (between 5 and 8 km)`);
+    const yellowVcts = Boolean(state.hasNearbyThunderstorm);
+    if (yellowVis || yellowCeil || yellowVcts) {
+      if (yellowSm) {
+        reasons.push(`visibility is ${formatKm(state.visibilitySm)} SM (~${formatKm(vis)} km, between 3 and 5 SM)`);
+      } else if (yellowVis) {
+        reasons.push(`visibility is ${formatKm(vis)} km (between 5 and 8 km)`);
+      }
       if (yellowCeil) reasons.push(`lowest broken/overcast ceiling is ${lowestCeilingFt.toLocaleString('en-US')} ft (1,000–3,000 ft)`);
+      if (yellowVcts) reasons.push('thunderstorm reported in the vicinity (VCTS)');
       return {
         level: 'YELLOW',
         label: 'Marginal VFR',
@@ -727,12 +775,26 @@
       };
     }
 
+    // Never show GREEN if visibility/clouds are missing, /// data exists, or a token is unrecognized
+    const checkReasons = [];
+    if (!state.isCavok && vis === null) checkReasons.push('visibility information is missing');
+    if (!state.isCavok && state.clouds.length === 0) checkReasons.push('cloud information is missing');
+    if (state.hasMissingData) checkReasons.push('some cloud/visibility data is unavailable (///)');
+    if (state.hasUnknownToken) checkReasons.push('some token(s) could not be recognized');
+
+    if (checkReasons.length > 0) {
+      return {
+        level: 'CHECK',
+        label: 'Check report',
+        cssClass: 'badge-grey',
+        reason: `Check report because ${checkReasons.join(' and ')}.`,
+      };
+    }
+
     // Otherwise GREEN
     const visNote = state.isCavok
       ? 'CAVOK (visibility 10 km or more)'
-      : vis !== null
-        ? `visibility is ${formatKm(vis)} km (> 8 km)`
-        : 'no restricted visibility reported';
+      : `visibility is ${formatKm(vis)} km (> 8 km)`;
     const ceilNote = lowestCeilingFt !== null
       ? `lowest ceiling is ${lowestCeilingFt.toLocaleString('en-US')} ft (> 3,000 ft)`
       : 'no broken/overcast layer at or below 3,000 ft';
@@ -847,6 +909,7 @@
       obsTime: null,
       wind: null,
       visibilityKm: null,
+      visibilitySm: null,
       isCavok: false,
       weather: [],
       clouds: [],
@@ -854,10 +917,15 @@
       dewC: null,
       pressureHpa: null,
       pressureInHg: null,
+      hasThunderstorm: false,
+      hasNearbyThunderstorm: false,
+      hasMissingData: false,
+      hasUnknownToken: false,
     };
 
     const decodedTokens = [];
     let inRemarks = false;
+    let inForecast = false;
 
     for (let i = 0; i < tokens.length; i += 1) {
       // Combine split mixed-fraction US visibility like "1" + "1/2SM" -> "1 1/2SM"
@@ -891,6 +959,62 @@
         continue;
       }
 
+      // Forecast change groups (TEMPO / BECMG): do not overwrite current conditions
+      if (token === 'TEMPO' || token === 'BECMG') {
+        inForecast = true;
+        decodedTokens.push({
+          token,
+          category: 'Forecast',
+          meaning:
+            token === 'TEMPO'
+              ? 'Temporary weather change expected (forecast)'
+              : 'Gradual change (becoming) expected (forecast)',
+        });
+        continue;
+      }
+
+      if (inForecast) {
+        const forecastState = {
+          icao: null,
+          airportName: null,
+          obsTime: null,
+          wind: null,
+          visibilityKm: null,
+          visibilitySm: null,
+          isCavok: false,
+          weather: [],
+          clouds: [],
+          tempC: null,
+          dewC: null,
+          pressureHpa: null,
+          pressureInHg: null,
+          hasThunderstorm: false,
+          hasNearbyThunderstorm: false,
+          hasMissingData: false,
+          hasUnknownToken: false,
+        };
+        const fcResult =
+          decodeTime(token) ||
+          decodeWind(token, forecastState) ||
+          decodeWindVariation(token) ||
+          decodeRvr(token) ||
+          decodeVisibility(token, forecastState) ||
+          decodeWeather(token, forecastState) ||
+          decodeClouds(token, forecastState) ||
+          decodeTempDew(token, forecastState) ||
+          decodePressure(token, forecastState) || {
+            token,
+            category: 'Forecast',
+            meaning: 'Forecast / supplemental information',
+          };
+        decodedTokens.push({
+          token: fcResult.token,
+          category: 'Forecast',
+          meaning: fcResult.meaning,
+        });
+        continue;
+      }
+
       // First token (if 4 uppercase letters) is the ICAO station identifier
       if (i === 0) {
         const icaoResult = decodeIcao(token, state);
@@ -901,7 +1025,7 @@
       }
 
       // Try each decoder in typical METAR order
-      const result =
+      const matched =
         decodeTime(token, state) ||
         decodeWind(token, state) ||
         decodeWindVariation(token) ||
@@ -910,7 +1034,20 @@
         decodeWeather(token, state) ||
         decodeClouds(token, state) ||
         decodeTempDew(token, state) ||
-        decodePressure(token, state) || {
+        decodePressure(token, state);
+
+      if (matched) {
+        decodedTokens.push(matched);
+      } else {
+        const isKnownMeta =
+          token === 'NOSIG' ||
+          token === 'AUTO' ||
+          token === 'COR' ||
+          token === 'RTD';
+        if (!isKnownMeta) {
+          state.hasUnknownToken = true;
+        }
+        decodedTokens.push({
           token,
           category: 'Extra / Remarks',
           meaning:
@@ -919,9 +1056,8 @@
               : token === 'AUTO'
                 ? 'Automated weather observation'
                 : 'Unrecognized / supplemental token',
-        };
-
-      decodedTokens.push(result);
+        });
+      }
     }
 
     const condition = calculateConditions(state);

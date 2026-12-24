@@ -41,6 +41,11 @@
   --red-text: #681212;
   --red-dot: #b91c1c;
 
+  --grey-bg: #e2e8f0;
+  --grey-border: #64748b;
+  --grey-text: #1e293b;
+  --grey-dot: #475569;
+
   /* Typography & layout */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
@@ -643,6 +648,17 @@ body {
 .badgered .badge-dot {
   background: var(--red-dot);
   box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22);
+}
+
+.badge-grey {
+  background: var(--grey-bg);
+  border-color: var(--grey-border);
+  color: var(--grey-text);
+}
+
+.badge-grey .badge-dot {
+  background: var(--grey-dot);
+  box-shadow: 0 0 0 4px rgba(71, 85, 105, 0.22);
 }
 
 /* Plain-English summary */
