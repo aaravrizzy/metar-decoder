@@ -102,57 +102,35 @@ body {
 }
 
 /* ==========================================================================
-   Header
+   Header — Slim Title Bar
    ========================================================================== */
 .site-header {
-  background: linear-gradient(135deg, var(--slate-950) 0%, var(--slate-800) 65%, #16324f 100%);
+  background: var(--slate-900);
   color: var(--white);
-  border-bottom: 3px solid var(--sky-500);
-  box-shadow: 0 6px 20px rgba(11, 18, 32, 0.18);
+  border-bottom: 1px solid var(--slate-700);
 }
 
 .header-inner {
-  padding-top: 2rem;
-  padding-bottom: 2rem;
-}
-
-.brand {
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
   display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-.brand-mark {
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: var(--sky-400);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
 }
 
 .site-title {
-  margin: 0 0 0.35rem;
-  font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+  margin: 0;
+  font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
 }
 
 .site-subtitle {
   margin: 0;
-  max-width: 66ch;
-  font-size: 0.98rem;
+  font-size: 0.9rem;
   color: var(--slate-300);
-}
-
-.site-subtitle strong {
-  color: var(--sky-400);
-  font-weight: 600;
 }
 
 /* ==========================================================================
@@ -160,11 +138,11 @@ body {
    ========================================================================== */
 .main-content {
   flex: 1;
-  padding-top: 1.75rem;
-  padding-bottom: 2.5rem;
+  padding-top: 1rem;
+  padding-bottom: 2rem;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .card {
@@ -819,19 +797,9 @@ body {
   .overview-grid {
     grid-template-columns: 1fr;
   }
-
-  .header-inner {
-    padding-top: 1.5rem;
-    padding-bottom: 1.5rem;
-  }
 }
 
 @media (max-width: 560px) {
-  .brand {
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
   .icao-form {
     flex-direction: column;
   }
