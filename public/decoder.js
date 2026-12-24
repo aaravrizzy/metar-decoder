@@ -332,21 +332,69 @@
     return {
       token,
       category: 'Wind',
-      meaning: `Wind direction varying between ${match[1]}° and ${match[2]}°`,
+      meaning: `Wind shifting between ${match[1]}° and ${match[2]}°`,
     };
   }
 
   /**
-   * Decodes visibility tokens: CAVOK, 4-digit metres (6000, 9999), and US SM (10SM, 1/2SM, P6SM).
+   * Decodes Runway Visual Range (RVR) tokens such as:
+   *   R28/1200FT, R28L/0600V1200FT, R09R/P2000FT, R27/M0050U
+   *
+   * Regex: /^R(\d{2}[LCR]?)\/([PM])?(\d{4})(?:V([PM])?(\d{4}))?(FT)?([UDN])?$/
+   *   R              -> literal "R" prefix indicating a runway report
+   *   (\d{2}[LCR]?)  -> group 1: 2-digit runway number + optional Left/Center/Right
+   *   ([PM])?(\d{4}) -> groups 2-3: optional P (more than) / M (less than) + 4-digit distance
+   *   (?:V...)?      -> optional variable range upper bound (groups 4-5)
+   *   (FT)?          -> group 6: optional "FT" for feet (otherwise metres)
+   *   ([UDN])?       -> group 7: optional trend (U = up/improving, D = down, N = no change)
+   */
+  function decodeRvr(token) {
+    const match = token.match(
+      /^R(\d{2}[LCR]?)\/([PM])?(\d{4})(?:V([PM])?(\d{4}))?(FT)?([UDN])?$/
+    );
+    if (!match) return null;
+
+    const runway = match[1];
+    const mod1 = match[2];
+    const val1 = parseInt(match[3], 10);
+    const mod2 = match[4];
+    const val2 = match[5] ? parseInt(match[5], 10) : null;
+    const unit = match[6] === 'FT' ? 'ft' : 'm';
+    const trend = match[7];
+
+    const fmt = (mod, val) => {
+      const prefix = mod === 'P' ? 'more than ' : mod === 'M' ? 'less than ' : '';
+      return `${prefix}${val.toLocaleString('en-US')} ${unit}`;
+    };
+
+    let meaning = `Runway ${runway} visual range: ${fmt(mod1, val1)}`;
+    if (val2 !== null) {
+      meaning += ` varying to ${fmt(mod2, val2)}`;
+    }
+    if (trend === 'U') meaning += ' (improving)';
+    else if (trend === 'D') meaning += ' (decreasing)';
+    else if (trend === 'N') meaning += ' (steady)';
+
+    return {
+      token,
+      category: 'Runway Visual Range',
+      meaning,
+    };
+  }
+
+  /**
+   * Decodes visibility tokens: CAVOK, 4-digit metres (6000, 9999),
+   * and US statute miles (10SM, 1/2SM, 1 1/2SM, P6SM, M1/4SM).
    *
    * Regex 1 (metric): /^\d{4}$/
    *   Matches exactly 4 digits representing visibility in metres.
    *
-   * Regex 2 (US statute miles): /^(P|M)?(?:(\d+)\/(\d+)|(\d+))SM$/
-   *   (P|M)?        -> optional "P" (greater than) or "M" (less than)
-   *   (\d+)\/(\d+)  -> fraction form like 1/2 or 3/4
-   *   |(\d+)        -> OR whole number like 10 or 3
-   *   SM            -> literal "SM" for statute miles
+   * Regex 2 (US statute miles): /^(P|M)?(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+))SM$/
+   *   (P|M)?                -> optional "P" (greater than) or "M" (less than)
+   *   (\d+)\s+(\d+)\/(\d+)  -> mixed fraction like "1 1/2"
+   *   |(\d+)\/(\d+)         -> simple fraction like "1/2" or "3/4"
+   *   |(\d+)                -> whole number like "10" or "3"
+   *   SM                    -> literal "SM" for statute miles
    */
   function decodeVisibility(token, state) {
     if (token === 'CAVOK') {
@@ -378,18 +426,24 @@
       };
     }
 
-    const smMatch = token.match(/^(P|M)?(?:(\d+)\/(\d+)|(\d+))SM$/);
+    const smMatch = token.match(/^(P|M)?(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+))SM$/);
     if (smMatch) {
       const modifier = smMatch[1];
       let miles;
       let label;
-      if (smMatch[2] && smMatch[3]) {
-        const num = parseInt(smMatch[2], 10);
-        const den = parseInt(smMatch[3], 10);
+      if (smMatch[2] && smMatch[3] && smMatch[4]) {
+        const whole = parseInt(smMatch[2], 10);
+        const num = parseInt(smMatch[3], 10);
+        const den = parseInt(smMatch[4], 10);
+        miles = whole + num / den;
+        label = `${whole} ${num}/${den}`;
+      } else if (smMatch[5] && smMatch[6]) {
+        const num = parseInt(smMatch[5], 10);
+        const den = parseInt(smMatch[6], 10);
         miles = num / den;
         label = `${num}/${den}`;
       } else {
-        miles = parseInt(smMatch[4], 10);
+        miles = parseInt(smMatch[7], 10);
         label = String(miles);
       }
 
@@ -401,7 +455,7 @@
       return {
         token,
         category: 'Visibility',
-        meaning: `${prefix}${label} statute ${miles === 1 ? 'mile' : 'miles'} (~${km.toFixed(1)} km)`,
+        meaning: `${prefix}${label} statute ${miles <= 1 ? 'mile' : 'miles'} (~${km.toFixed(1)} km)`,
       };
     }
 
@@ -582,7 +636,7 @@
       }
     }
 
-    const vis = state.visibilityKm;
+    const vis = state.isCavok ? Math.max(state.visibilityKm || 0, 10) : state.visibilityKm;
     const reasons = [];
 
     // Check RED first (worst-case wins)
@@ -745,7 +799,16 @@
     let inRemarks = false;
 
     for (let i = 0; i < tokens.length; i += 1) {
-      const token = tokens[i];
+      // Combine split mixed-fraction US visibility like "1" + "1/2SM" -> "1 1/2SM"
+      let token = tokens[i];
+      if (
+        /^\d+$/.test(token) &&
+        i + 1 < tokens.length &&
+        /^(P|M)?(\d+)\/(\d+)SM$/.test(tokens[i + 1])
+      ) {
+        token = `${token} ${tokens[i + 1]}`;
+        i += 1;
+      }
 
       // Once we hit RMK, treat it and every following token as remarks
       if (token === 'RMK') {
@@ -781,6 +844,7 @@
         decodeTime(token) ||
         decodeWind(token, state) ||
         decodeWindVariation(token) ||
+        decodeRvr(token) ||
         decodeVisibility(token, state) ||
         decodeWeather(token, state) ||
         decodeClouds(token, state) ||

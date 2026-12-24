@@ -25,21 +25,21 @@
   --sky-100: #e0f2fe;
   --sky-50: #f0f9ff;
 
-  /* Flying-condition badge palettes */
+  /* Flying-condition badge palettes (high-contrast accessible pairs) */
   --green-bg: #dcfce7;
-  --green-border: #22c55e;
-  --green-text: #14532d;
-  --green-dot: #16a34a;
+  --green-border: #16a34a;
+  --green-text: #0f3d21;
+  --green-dot: #15803d;
 
-  --yellow-bg: #fef9c3;
-  --yellow-border: #eab308;
-  --yellow-text: #713f12;
-  --yellow-dot: #ca8a04;
+  --yellow-bg: #fef3c7;
+  --yellow-border: #d97706;
+  --yellow-text: #5a2c06;
+  --yellow-dot: #b45309;
 
   --red-bg: #fee2e2;
-  --red-border: #ef4444;
-  --red-text: #7f1d1d;
-  --red-dot: #dc2626;
+  --red-border: #dc2626;
+  --red-text: #681212;
+  --red-dot: #b91c1c;
 
   /* Typography & layout */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -283,6 +283,13 @@ body {
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.35);
 }
 
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 .btn-primary {
   background: var(--sky-600);
   color: var(--white);
@@ -353,6 +360,47 @@ body {
 }
 
 .btn-chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.28);
+}
+
+/* Recent searches strip */
+.recent-searches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--slate-200);
+}
+
+.recent-searches-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.btn-recent {
+  padding: 0.25rem 0.62rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--slate-700);
+  background: var(--slate-100);
+  border: 1px solid var(--slate-300);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-recent:hover {
+  background: var(--sky-50);
+  border-color: var(--sky-500);
+  color: var(--sky-600);
+}
+
+.btn-recent:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.28);
 }
@@ -478,8 +526,13 @@ body {
 
 .overview-grid {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 1.15rem;
+}
+
+.overview-grid > *,
+.card {
+  min-width: 0;
 }
 
 /* Raw METAR monospace display */
@@ -494,7 +547,7 @@ body {
   border-radius: var(--radius-md);
   border: 1px solid var(--slate-700);
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   overflow-x: auto;
 }
 
@@ -577,6 +630,49 @@ body {
 /* Plain-English summary */
 .summary-card {
   border-left: 4px solid var(--sky-500);
+}
+
+.card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.card-header-row .card-label {
+  margin: 0;
+}
+
+.btn-copy {
+  padding: 0.36rem 0.78rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--sky-600);
+  background: var(--sky-50);
+  border: 1px solid #bae6fd;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-copy:hover {
+  background: var(--sky-100);
+  border-color: var(--sky-500);
+}
+
+.btn-copy:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.28);
+}
+
+.btn-copy.is-copied {
+  color: var(--green-text);
+  background: var(--green-bg);
+  border-color: var(--green-border);
 }
 
 .summary-text {

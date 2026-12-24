@@ -81,6 +81,12 @@
         </button>
       </div>
 
+      <!-- Recent searches strip (persisted in localStorage, max 5 codes) -->
+      <div id="recent-searches" class="recent-searches" hidden>
+        <span class="quick-try-label">Recent:</span>
+        <div id="recent-searches-list" class="recent-searches-list" role="group" aria-label="Recent airport searches"></div>
+      </div>
+
       <!-- Collapsible raw METAR string input (native HTML <details>, no JS needed) -->
       <details class="raw-collapse">
         <summary class="raw-collapse-summary">Or paste a raw METAR string</summary>
@@ -140,7 +146,12 @@
 
       <!-- Plain-English Summary Card -->
       <article class="card summary-card" aria-labelledby="summary-heading">
-        <h3 id="summary-heading" class="card-label">Plain-English Summary</h3>
+        <div class="card-header-row">
+          <h3 id="summary-heading" class="card-label">Plain-English Summary</h3>
+          <button type="button" id="copy-summary-btn" class="btn-copy">
+            Copy Plain-English Summary
+          </button>
+        </div>
         <p id="summary-text" class="summary-text">
           Placeholder summary will appear here once decoded. Winds are calm to light from the west, visibility is good, clouds are few to scattered, and the temperature is comfortable with steady pressure.
         </p>

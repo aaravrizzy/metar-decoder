@@ -22,6 +22,9 @@
     KJFK: 'KJFK 230551Z 31010KT 10SM FEW050 04/M02 A3012',
   };
 
+  const RECENT_STORAGE_KEY = 'metar_recent_searches';
+  const MAX_RECENT = 5;
+
   // DOM element references
   const icaoForm = document.getElementById('icao-form');
   const icaoInput = document.getElementById('icao-input');
@@ -30,6 +33,9 @@
   const decodeRawBtn = document.getElementById('decode-raw-btn');
   const sampleButtons = document.querySelectorAll('.btn-chip[data-icao]');
   const statusMessage = document.getElementById('status-message');
+  const recentContainer = document.getElementById('recent-searches');
+  const recentList = document.getElementById('recent-searches-list');
+  const copySummaryBtn = document.getElementById('copy-summary-btn');
 
   const previewPill = document.getElementById('preview-pill');
   const rawOutput = document.getElementById('raw-metar-output');
@@ -55,6 +61,105 @@
     statusMessage.textContent = '';
     statusMessage.hidden = true;
     statusMessage.classList.remove('is-error');
+  }
+
+  /**
+   * Loads recent ICAO searches from localStorage (max 5 valid 4-letter codes).
+   */
+  function loadRecentSearches() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(RECENT_STORAGE_KEY) || '[]');
+      if (!Array.isArray(saved)) return [];
+      return saved.filter((c) => typeof c === 'string' && /^[A-Z]{4}$/.test(c)).slice(0, MAX_RECENT);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /**
+   * Saves a valid ICAO code to the front of recent searches in localStorage.
+   */
+  function saveRecentSearch(code) {
+    if (!/^[A-Z]{4}$/.test(code)) return;
+    const updated = [code, ...loadRecentSearches().filter((item) => item !== code)].slice(0, MAX_RECENT);
+    try {
+      window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(updated));
+    } catch (_) {
+      // Ignore storage errors (e.g. private browsing restrictions)
+    }
+    renderRecentSearches(updated);
+  }
+
+  /**
+   * Renders the Recent Searches chip strip safely using textContent.
+   */
+  function renderRecentSearches(codes) {
+    if (!recentContainer || !recentList) return;
+    recentList.textContent = '';
+
+    if (!codes.length) {
+      recentContainer.hidden = true;
+      return;
+    }
+
+    recentContainer.hidden = false;
+    for (const code of codes) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-recent';
+      btn.textContent = code;
+      btn.addEventListener('click', () => {
+        icaoInput.value = code;
+        handleIcaoLookup({ preventDefault() {} });
+      });
+      recentList.appendChild(btn);
+    }
+  }
+
+  /**
+   * Copies the plain-English summary text with temporary "Copied!" feedback.
+   */
+  let copyResetTimer = null;
+  async function handleCopySummary() {
+    const text = (summaryText.textContent || '').trim();
+    if (!text) return;
+
+    let copied = false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (_) {
+        copied = false;
+      }
+    }
+
+    // Fallback for file:// or environments without Clipboard API access
+    if (!copied) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.setAttribute('readonly', '');
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch (_) {
+        copied = false;
+      }
+      document.body.removeChild(temp);
+    }
+
+    if (copied && copySummaryBtn) {
+      copySummaryBtn.textContent = 'Copied!';
+      copySummaryBtn.classList.add('is-copied');
+      if (copyResetTimer) clearTimeout(copyResetTimer);
+      copyResetTimer = setTimeout(() => {
+        copySummaryBtn.textContent = 'Copy Plain-English Summary';
+        copySummaryBtn.classList.remove('is-copied');
+      }, 2000);
+    }
   }
 
   /**
@@ -159,6 +264,9 @@
       return;
     }
 
+    // Valid 4-letter search gets saved to Recent Searches
+    saveRecentSearch(code);
+
     // Plain HTML file opened directly from disk (no Node server running)
     if (window.location.protocol === 'file:') {
       handleLiveFailure(
@@ -204,15 +312,14 @@
     }
   }
 
-  /**
-   * Handles quick-try sample buttons: fills ICAO input and decodes immediately.
-   */
+  // Handles quick-try sample buttons: fills ICAO input and decodes immediately.
   function handleSampleClick(event) {
     const code = event.currentTarget.getAttribute('data-icao');
     if (!code || !SAMPLE_METARS[code]) return;
 
     clearStatus();
     icaoInput.value = code;
+    saveRecentSearch(code);
     decodeAndRender(SAMPLE_METARS[code], 'Sample data');
   }
 
@@ -240,10 +347,14 @@
   // Wire up event listeners
   icaoForm.addEventListener('submit', handleIcaoLookup);
   decodeRawBtn.addEventListener('click', handleRawDecode);
+  if (copySummaryBtn) {
+    copySummaryBtn.addEventListener('click', handleCopySummary);
+  }
   for (const btn of sampleButtons) {
     btn.addEventListener('click', handleSampleClick);
   }
 
-  // Initial decode so the page opens with real decoded data instead of static HTML
+  // Render saved recent searches and initial sample decode
+  renderRecentSearches(loadRecentSearches());
   decodeAndRender(SAMPLE_METARS.VAPO, 'Sample data');
 })();
