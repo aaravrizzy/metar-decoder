@@ -61,6 +61,7 @@ If you open `public/index.html` directly from disk (`file://`) without starting 
 - **Raw paste mode:** Expand *"Or paste a raw METAR string"* to decode any custom or historical report offline.
 - **Sample presets:** Quick-try buttons for `VAPO` (Pune), `VIDP` (Delhi), `VABB` (Mumbai), `EGLL` (London), and `KJFK` (New York) covering Green, Yellow, and Red conditions.
 - **Recent searches:** Stores your last 5 valid ICAO codes in `localStorage`.
+- **Report age warning:** Shows how many minutes ago the report was observed from its UTC day/time and warns if it's more than 60 minutes old.
 - **Token-by-token breakdown:** Station, observation time (UTC and IST), wind (knots/km/h, gusts, `VRB`, `00000KT`, shifting ranges like `180V240`), visibility (metres, `9999`, `CAVOK`, US statute miles including fractions like `1 1/2SM`), RVR (`R28/1200FT`), weather phenomena, clouds and vertical visibility (`VV`), temperature/dew point (including `M` for minus), pressure (`Q` hPa / `A` inHg), and remarks after `RMK`.
 - **Summary & copy:** Generates a short plain-English sentence with a copy button.
 
@@ -94,6 +95,37 @@ Simplified rules used for learning:
 - **Green (VFR — Good):** Visibility `> 8 km` (or `9999`, `CAVOK`, `> 5 SM`) and no `BKN`, `OVC`, or `VV` ceiling at or below `3,000 ft`.
 - **Yellow (Marginal VFR):** Visibility `5–8 km` inclusive (or `3–5 SM`), or lowest ceiling between `1,000` and `3,000 ft`.
 - **Red (IFR / Low):** Visibility `< 5 km`, or lowest ceiling `< 1,000 ft`.
+
+> **Known badge safety gap:** The rules above do not currently force **Red** when a thunderstorm (`TS`) is reported, and unrecognized tokens are grouped under `Extra / Remarks` rather than blocking a Green badge. Treat Green as a simplified learning indicator only.
+
+---
+
+## Sample test reports
+
+You can paste any of these into the raw METAR box (or click the matching quick-try button) to check the decoder output:
+
+| Airport / Case | Raw METAR | Expected Badge | Why |
+| --- | --- | --- | --- |
+| `VIDP` (Delhi) | `VIDP 230600Z 27008KT 9999 FEW040 28/16 Q1014` | **Green** | Visibility `9999` (10+ km), only `FEW` clouds at 4,000 ft |
+| `KJFK` (US SM / inHg) | `KJFK 240951Z 31015G25KT 10SM FEW250 M02/M14 A3012` | **Green** | Visibility `10SM` (~16.1 km), `FEW250`, negative temp/dew point, `A3012` |
+| `VAPO` (visibility) | `VAPO 230530Z 09005KT 6000 FEW030` | **Yellow** | Visibility `6000` (6 km, between 5 and 8 km) |
+| `EGLL` (ceiling) | `EGLL 230550Z 22012KT 9999 BKN022 09/06 Q1018` | **Yellow** | Lowest `BKN` ceiling at 2,200 ft (between 1,000 and 3,000 ft) |
+| `VABB` (low vis + ceiling) | `VABB 230600Z 24014G22KT 2500 +RA BKN008 OVC020 26/25 Q1006` | **Red** | Visibility 2.5 km (`< 5 km`) and `BKN008` (800 ft) |
+| `VIDP` (fog + VV) | `VIDP 240030Z 00000KT 0400 FG VV002 12/12 Q1018` | **Red** | Visibility 400 m, calm wind, fog, vertical visibility 200 ft (`VV002`) |
+
+---
+
+## Live demo & hosting
+
+No public live demo is deployed yet. Because live airport lookups go through `server.js` (an Express proxy), **GitHub Pages alone can't run the backend** — it would only work for the offline samples and raw paste box.
+
+To host the full app so people can try it without installing anything, deploy it to a Node.js host such as **Render**:
+
+- Build command: `npm install`
+- Start command: `npm start`
+- Environment: Node 18+ (`PORT` is already read from `process.env.PORT || 3000`)
+
+Once deployed, add the live URL here.
 
 ---
 
@@ -131,8 +163,11 @@ There's also a short illustrated walkthrough in [METAR_Decoder_User_Manual.pdf](
 
 ---
 
-## Notes & limitations
+## Notes, limitations & roadmap
 
-- The airport name map only includes 8 common airports (`VAPO`, `VIDP`, `VABB`, `VOBL`, `VOMM`, `EGLL`, `KJFK`, `KLAX`); everything else still decodes and displays as `Airport ICAO code`.
-- Unrecognized tokens and anything after `RMK` are labelled `Extra / Remarks` rather than failing.
-- Live requests depend on `aviationweather.gov` being reachable.
+- **Badge safety (fix first):** Force **Red** whenever thunderstorm (`TS`) is present, and label unrecognized current-weather codes as `Not decoded yet` with a grey `Check report` badge instead of letting them silently pass as Green.
+- **Automated tests:** Add a small test script covering the sample reports above (especially edge cases like `M02`, `A3012`, `VV002`, and month rollover for report age).
+- **Open-source files:** `LICENSE` (MIT) and `CONTRIBUTING.md` have not been added yet — add them before opening the repo up to contributors.
+- **Live demo:** Deploy the Express app (e.g. on Render) so visitors can test live lookups without running it locally.
+- **Airport lookup map:** Only 8 common airports have built-in names (`VAPO`, `VIDP`, `VABB`, `VOBL`, `VOMM`, `EGLL`, `KJFK`, `KLAX`); all other valid codes still decode and display as `Airport ICAO code`.
+- **Upstream availability:** Live requests depend on `aviationweather.gov` being reachable and having a current report for that station (for example, joint-use airfields like `VAPO` sometimes publish intermittently).
