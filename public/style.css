@@ -551,6 +551,24 @@ body {
   overflow-x: auto;
 }
 
+/* Report age line below raw METAR */
+.report-age {
+  margin: 0.7rem 0 0;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--slate-700);
+  background: var(--slate-100);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+}
+
+.report-age.is-stale {
+  color: var(--yellow-text);
+  background: var(--yellow-bg);
+  border-color: var(--yellow-border);
+}
+
 /* Flying-conditions badge slot */
 .badge-card {
   display: flex;

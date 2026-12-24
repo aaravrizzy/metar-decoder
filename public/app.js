@@ -39,6 +39,7 @@
 
   const previewPill = document.getElementById('preview-pill');
   const rawOutput = document.getElementById('raw-metar-output');
+  const reportAgeEl = document.getElementById('report-age');
   const conditionBadge = document.getElementById('condition-badge');
   const conditionCategory = document.getElementById('condition-category');
   const conditionDetail = document.getElementById('condition-detail');
@@ -213,6 +214,21 @@
 
     // Raw METAR display
     rawOutput.textContent = result.raw;
+
+    // Report age indicator (warns when over 60 minutes old)
+    if (reportAgeEl) {
+      if (result.reportAge) {
+        reportAgeEl.hidden = false;
+        reportAgeEl.classList.toggle('is-stale', result.reportAge.isStale);
+        reportAgeEl.textContent = result.reportAge.isStale
+          ? `${result.reportAge.label} — ${result.reportAge.warning}`
+          : result.reportAge.label;
+      } else {
+        reportAgeEl.hidden = true;
+        reportAgeEl.classList.remove('is-stale');
+        reportAgeEl.textContent = '';
+      }
+    }
 
     // Flying-conditions badge + reason text
     conditionBadge.className = `condition-badge ${result.condition.cssClass}`;

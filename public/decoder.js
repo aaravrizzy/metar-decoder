@@ -222,17 +222,77 @@
    *   (\d{2}) -> capture group 3: minute (00-59)
    *   Z       -> literal "Z" for Zulu (UTC) time
    */
-  function decodeTime(token) {
+  function decodeTime(token, state) {
     const match = token.match(/^(\d{2})(\d{2})(\d{2})Z$/);
     if (!match) return null;
     const day = parseInt(match[1], 10);
     const hour = parseInt(match[2], 10);
     const minute = parseInt(match[3], 10);
+    if (state) {
+      state.obsTime = { day, hour, minute };
+    }
     const ist = formatUtcToIst(hour, minute);
     return {
       token,
       category: 'Observation Time',
       meaning: `${getOrdinal(day)} of the month, ${pad2(hour)}:${pad2(minute)} UTC (${ist})`,
+    };
+  }
+
+  /**
+   * Computes how many minutes ago a METAR DDHHMMZ timestamp was observed.
+   * Checks the previous, current, and next UTC months so month boundaries
+   * (e.g. observing on the 31st and viewing on the 1st) are handled cleanly.
+   */
+  function getReportAge(obsTime, nowDate) {
+    if (!obsTime) return null;
+    const isValidDate =
+      nowDate &&
+      Object.prototype.toString.call(nowDate) === '[object Date]' &&
+      !Number.isNaN(nowDate.getTime());
+    const now = isValidDate ? nowDate : new Date();
+    const nowMs = now.getTime();
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth();
+
+    const offsets = [-1, 0, 1];
+    let bestMs = null;
+    let bestAbsDiff = Infinity;
+
+    for (const offset of offsets) {
+      const candidate = new Date(Date.UTC(year, month + offset, obsTime.day, obsTime.hour, obsTime.minute));
+      // Skip months that don't have this day (e.g. Feb 31 rolling into March)
+      if (candidate.getUTCDate() !== obsTime.day) continue;
+      const diff = Math.abs(nowMs - candidate.getTime());
+      if (diff < bestAbsDiff) {
+        bestAbsDiff = diff;
+        bestMs = candidate.getTime();
+      }
+    }
+
+    if (bestMs === null) return null;
+
+    const rawMinutes = Math.round((nowMs - bestMs) / 60000);
+    const minutesAgo = Math.max(0, rawMinutes);
+    const isStale = minutesAgo > 60;
+
+    let label;
+    if (minutesAgo === 0) {
+      label = 'Observed just now';
+    } else if (minutesAgo === 1) {
+      label = 'Observed 1 minute ago';
+    } else {
+      label = `Observed ${minutesAgo} minutes ago`;
+    }
+
+    return {
+      minutesAgo,
+      label,
+      isStale,
+      warning: isStale
+        ? 'Warning: This report is over 60 minutes old. Conditions may have changed.'
+        : null,
+      observedAtIso: new Date(bestMs).toISOString(),
     };
   }
 
@@ -779,11 +839,12 @@
    *   airportName: string|null
    * }}
    */
-  function decode(rawMetar) {
+  function decode(rawMetar, options) {
     const tokens = tokenize(rawMetar);
     const state = {
       icao: null,
       airportName: null,
+      obsTime: null,
       wind: null,
       visibilityKm: null,
       isCavok: false,
@@ -841,7 +902,7 @@
 
       // Try each decoder in typical METAR order
       const result =
-        decodeTime(token) ||
+        decodeTime(token, state) ||
         decodeWind(token, state) ||
         decodeWindVariation(token) ||
         decodeRvr(token) ||
@@ -865,12 +926,16 @@
 
     const condition = calculateConditions(state);
     const summary = buildSummary(state);
+    const reportAge = state.obsTime
+      ? getReportAge(state.obsTime, options && options.now)
+      : null;
 
     return {
       raw: tokens.join(' '),
       tokens: decodedTokens,
       condition,
       summary,
+      reportAge,
       icao: state.icao,
       airportName: state.airportName,
     };
@@ -881,6 +946,7 @@
     AIRPORTS,
     tokenize,
     decode,
+    getReportAge,
     calculateConditions,
     buildSummary,
   };
